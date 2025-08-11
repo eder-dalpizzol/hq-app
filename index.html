@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HeroQuest — Ficha do Herói + Rolagem de Dados</title>
+  <style>
+    :root{
+      --bg:#0f1220; --panel:#171a2b; --panel-2:#1e2237; --text:#e9ecf1; --muted:#9aa4b2; --accent:#7cc5ff; --accent-2:#8fffcc;
+      --danger:#ff7b7b; --ok:#9aff9a; --warn:#ffd37c;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;background:linear-gradient(135deg,#0c0f1a,#141a2e 60%,#0a0d18);color:var(--text)}
+    .container{max-width:1100px;margin:0 auto;padding:20px;display:grid;gap:16px}
+    header{display:flex;align-items:center;gap:12px;justify-content:space-between}
+    h1{font-size:22px;margin:0}
+
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+    .card{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid #262b43;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px}
+    .card h2{font-size:16px;margin:0 0 10px 0;color:var(--accent)}
+
+    .field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    label{font-size:12px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:10px;border-radius:12px;border:1px solid #2b3152;background:#0f1430;color:var(--text);outline:none}
+    textarea{min-height:94px;resize:vertical}
+
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{appearance:none;border:none;border-radius:12px;padding:10px 14px;background:#24305a;color:#eaf2ff;font-weight:600;cursor:pointer;transition:.15s;display:inline-flex;gap:8px;align-items:center}
+    .btn:hover{transform:translateY(-1px);background:#2a3870}
+    .btn.secondary{background:#1f263f}
+    .btn.ghost{background:transparent;border:1px solid #2b3152;color:var(--muted)}
+    .btn.danger{background:#552e32}
+    .btn.success{background:#274a32}
+
+    .counter{display:flex;gap:6px;align-items:center}
+    .counter input[type=number]{max-width:100px;text-align:center}
+
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#1a2246;border:1px solid #2b3152;color:var(--muted);font-size:12px}
+
+    .dice-out{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .die{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font-size:18px;font-weight:700;border:1px solid #2b3152}
+    .d6{background:#101638}
+    .hq-skull{background:#2a1a1a}
+    .hq-wshield{background:#17251f}
+    .hq-bshield{background:#0f0f16}
+    .die span{filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+
+    .results{margin-top:8px;color:var(--muted);font-size:14px}
+    .history{max-height:220px;overflow:auto;margin-top:10px;border:1px solid #2b3152;border-radius:12px;padding:8px;background:#0f1430}
+    .history p{margin:.35rem 0;font-size:13px;color:#b8c1d1}
+    .muted{color:var(--muted)}
+
+    .toast{position:fixed;bottom:16px;right:16px;background:#1a243f;border:1px solid #2b3152;color:#eaf2ff;padding:10px 12px;border-radius:12px;opacity:0;transform:translateY(10px);transition:.2s}
+    .toast.show{opacity:1;transform:translateY(0)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>HeroQuest — Ficha do Herói + Dados</h1>
+      <div class="row">
+        <button class="btn" id="btnSalvar" title="Salvar localmente">💾 Salvar</button>
+        <button class="btn secondary" id="btnCarregar" title="Carregar do armazenamento">📂 Carregar</button>
+        <button class="btn ghost" id="btnExportar" title="Exportar JSON">⬇️ Exportar</button>
+        <label class="btn ghost" title="Importar JSON" for="importFile">⬆️ Importar</label>
+        <input id="importFile" type="file" accept="application/json" hidden>
+        <button class="btn danger" id="btnLimpar" title="Limpar ficha">🧹 Limpar</button>
+        <button class="btn" id="btnImprimir" title="Imprimir">🖨️ Imprimir</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Ficha do Herói -->
+      <section class="card" id="ficha">
+        <h2>Ficha do Herói</h2>
+        <div class="field-grid">
+          <div>
+            <label for="nome">Nome</label>
+            <input id="nome" placeholder="Ex.: Gunnar" />
+          </div>
+          <div>
+            <label for="classe">Classe</label>
+            <select id="classe">
+              <option>Barbaro</option>
+              <option>Anão</option>
+              <option>Elfo</option>
+              <option>Mago</option>
+              <option>Outro</option>
+            </select>
+          </div>
+          <div class="counter">
+            <div style="flex:1">
+              <label for="corpo">Corpo (HP)</label>
+              <input id="corpo" type="number" min="0" value="8">
+            </div>
+            <div class="row">
+              <button class="btn ghost" data-step="corpo" data-delta="1">＋</button>
+              <button class="btn ghost" data-step="corpo" data-delta="-1">－</button>
+            </div>
+          </div>
+          <div class="counter">
+            <div style="flex:1">
+              <label for="mente">Mente (MP)</label>
+              <input id="mente" type="number" min="0" value="2">
+            </div>
+            <div class="row">
+              <button class="btn ghost" data-step="mente" data-delta="1">＋</button>
+              <button class="btn ghost" data-step="mente" data-delta="-1">－</button>
+            </div>
+          </div>
+          <div>
+            <label for="ataque">Ataque (dados HQ)</label>
+            <input id="ataque" type="number" min="0" value="3">
+          </div>
+          <div>
+            <label for="defesa">Defesa (dados HQ)</label>
+            <input id="defesa" type="number" min="0" value="2">
+          </div>
+          <div>
+            <label for="movimentoBase">Movimento (2d6 por padrão)</label>
+            <div class="row">
+              <span class="pill">2×d6</span>
+              <button class="btn" id="rolarMov">🎲 Mover</button>
+              <span id="movRes" class="muted"></span>
+            </div>
+          </div>
+          <div>
+            <label for="ouro">Ouro</label>
+            <input id="ouro" type="number" min="0" value="0">
+          </div>
+        </div>
+        <div style="height:8px"></div>
+        <div class="field-grid">
+          <div>
+            <label for="equip">Equipamentos</label>
+            <textarea id="equip" placeholder="Armas, armaduras, poções..."></textarea>
+          </div>
+          <div>
+            <label for="magias">Magias / Habilidades</label>
+            <textarea id="magias" placeholder="Listar magias preparadas, pergaminhos..."></textarea>
+          </div>
+          <div style="grid-column:1 / -1">
+            <label for="notas">Anotações</label>
+            <textarea id="notas" placeholder="Missão, tesouros, condições, etc."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dados -->
+      <section class="card" id="dados">
+        <h2>Rolagem de Dados</h2>
+
+        <!-- Dados comuns -->
+        <div class="card" style="padding:12px;margin:-4px 0 10px;border-radius:12px">
+          <div class="row" style="justify-content:space-between;gap:12px">
+            <div class="row" style="gap:8px">
+              <label for="nComuns">Qtd</label>
+              <input id="nComuns" type="number" min="1" value="2" style="width:90px">
+              <label for="tipoComum">Dado</label>
+              <select id="tipoComum">
+                <option value="4">d4</option>
+                <option value="6" selected>d6</option>
+                <option value="8">d8</option>
+                <option value="10">d10</option>
+                <option value="12">d12</option>
+                <option value="20">d20</option>
+              </select>
+              <button class="btn" id="rolarComuns">🎲 Rolar</button>
+            </div>
+            <div class="row">
+              <button class="btn ghost" id="limparHist">🧽 Limpar histórico</button>
+            </div>
+          </div>
+          <div class="dice-out" id="outComuns"></div>
+          <div class="results" id="sumComuns"></div>
+        </div>
+
+        <!-- Dados HeroQuest (crânio/escudo) -->
+        <div class="card" style="padding:12px;margin:0;border-radius:12px">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <label for="nHQ">Qtd HQ</label>
+            <input id="nHQ" type="number" min="1" value="3" style="width:90px">
+            <select id="modoHQ" title="Tipo de rolagem">
+              <option value="atk">Ataque</option>
+              <option value="defH">Defesa (Herói)</option>
+              <option value="defM">Defesa (Monstro)</option>
+            </select>
+            <button class="btn" id="rolarHQ">⚔️ Rolar HQ</button>
+            <button class="btn secondary" id="rolarAtaqueFicha" title="Rolar com o valor de Ataque da ficha">Usar Ataque da Ficha</button>
+            <button class="btn secondary" id="rolarDefesaFicha" title="Rolar com o valor de Defesa da ficha">Usar Defesa da Ficha</button>
+          </div>
+          <div class="dice-out" id="outHQ"></div>
+          <div class="results" id="sumHQ"></div>
+        </div>
+
+        <div class="history" id="hist"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (s, r=document) => r.querySelector(s);
+    const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+
+    // Helpers
+    function toast(msg){
+      const t = $('#toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(()=>t.classList.remove('show'), 1600);
+    }
+    function clampNumberInput(el){ const v = parseInt(el.value||'0',10); el.value = isNaN(v)?0:Math.max(0,v); }
+
+    // Increment/Decrement buttons
+    $$('#ficha .btn.ghost[data-step]').forEach(btn=>{
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-step');
+        const delta = parseInt(btn.getAttribute('data-delta'),10);
+        const inp = document.getElementById(id);
+        clampNumberInput(inp);
+        inp.value = Math.max(0, parseInt(inp.value,10) + delta);
+      })
+    })
+
+    // Salvar / Carregar / Limpar / Exportar / Importar / Imprimir
+    function getFicha(){
+      return {
+        nome: $('#nome').value.trim(),
+        classe: $('#classe').value,
+        corpo: parseInt($('#corpo').value||'0',10),
+        mente: parseInt($('#mente').value||'0',10),
+        ataque: parseInt($('#ataque').value||'0',10),
+        defesa: parseInt($('#defesa').value||'0',10),
+        ouro: parseInt($('#ouro').value||'0',10),
+        equip: $('#equip').value,
+        magias: $('#magias').value,
+        notas: $('#notas').value,
+      };
+    }
+    function setFicha(d){
+      if(!d) return;
+      $('#nome').value = d.nome||'';
+      $('#classe').value = d.classe||'Barbaro';
+      $('#corpo').value = d.corpo ?? 8;
+      $('#mente').value = d.mente ?? 2;
+      $('#ataque').value = d. ataque ?? 3;
+      $('#defesa').value = d.defesa ?? 2;
+      $('#ouro').value = d.ouro ?? 0;
+      $('#equip').value = d.equip||'';
+      $('#magias').value = d.magias||'';
+      $('#notas').value = d.notas||'';
+    }
+
+    const KEY = 'hq_ficha_v1';
+    $('#btnSalvar').addEventListener('click',()=>{
+      localStorage.setItem(KEY, JSON.stringify(getFicha()));
+      toast('Ficha salva!');
+    });
+    $('#btnCarregar').addEventListener('click',()=>{
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return toast('Nada salvo.');
+      try{ setFicha(JSON.parse(raw)); toast('Ficha carregada.'); }catch{ toast('Erro ao carregar.'); }
+    });
+    $('#btnLimpar').addEventListener('click',()=>{
+      if(confirm('Limpar todos os campos?')){ setFicha({}); toast('Ficha limpa.'); }
+    });
+    $('#btnImprimir').addEventListener('click',()=>{ window.print(); });
+
+    // Exportar / Importar
+    $('#btnExportar').addEventListener('click',()=>{
+      const data = JSON.stringify(getFicha(), null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'ficha_heroquest.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+    $('#importFile').addEventListener('change', (e)=>{
+      const file = e.target.files?.[0]; if(!file) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        try{ const obj = JSON.parse(fr.result); setFicha(obj); toast('Importado!'); }
+        catch{ toast('Arquivo inválido.'); }
+      };
+      fr.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Rolagem — Dados Comuns
+    function rollD(sides){ return 1 + Math.floor(Math.random()*sides); }
+    function rollMany(count, sides){ return Array.from({length:count},()=>rollD(sides)); }
+
+    function renderCommonRoll(values, sides){
+      const out = $('#outComuns'); out.innerHTML='';
+      values.forEach(v=>{
+        const d = document.createElement('div');
+        d.className = 'die d6';
+        d.innerHTML = `<span>${v}</span>`; out.appendChild(d);
+      });
+      const sum = values.reduce((a,b)=>a+b,0);
+      $('#sumComuns').textContent = `${values.length}×d${sides} → Soma: ${sum} | Rolagens: [ ${values.join(', ')} ]`;
+      addHistory(`🎲 ${values.length}×d${sides} → ${sum}  ( ${values.join(', ')} )`);
+    }
+
+    $('#rolarComuns').addEventListener('click', ()=>{
+      const n = Math.max(1, parseInt($('#nComuns').value||'1',10));
+      const s = parseInt($('#tipoComum').value,10);
+      renderCommonRoll(rollMany(n,s), s);
+    });
+
+    // Rolagem — Dados HeroQuest
+    // Cada dHQ: 3x Crânio, 2x Escudo Branco, 1x Escudo Preto
+    function rollHQDie(){
+      const r = Math.random();
+      if(r < 3/6) return 'skull';
+      if(r < 5/6) return 'wshield';
+      return 'bshield';
+    }
+    function rollHQMany(n){ return Array.from({length:n}, rollHQDie); }
+
+    function renderHQ(values, mode){
+      const out = $('#outHQ'); out.innerHTML='';
+      let skull=0, ws=0, bs=0;
+      for(const v of values){
+        const el = document.createElement('div');
+        el.className = 'die ' + (v==='skull'?'hq-skull':v==='wshield'?'hq-wshield':'hq-bshield');
+        let sym='';
+        if(v==='skull'){ sym='☠️'; skull++; }
+        else if(v==='wshield'){ sym='🛡️'; ws++; }
+        else { sym='🛡️'; bs++; el.style.opacity=.95; el.style.filter='grayscale(1)'; }
+        el.innerHTML = `<span>${sym}</span>`; out.appendChild(el);
+      }
+      let linha = `HQ: ${values.length} dados → Crânios: ${skull} | Escudos brancos: ${ws} | Escudos pretos: ${bs}`;
+      if(mode==='atk') linha += `  ⇒ Sucessos (Ataque): ${skull}`;
+      if(mode==='defH') linha += `  ⇒ Sucessos (Defesa Herói): ${ws}`;
+      if(mode==='defM') linha += `  ⇒ Sucessos (Defesa Monstro): ${bs}`;
+      $('#sumHQ').textContent = linha;
+      addHistory(`⚔️ ${linha}`);
+    }
+
+    $('#rolarHQ').addEventListener('click', ()=>{
+      const n = Math.max(1, parseInt($('#nHQ').value||'1',10));
+      const mode = $('#modoHQ').value;
+      renderHQ(rollHQMany(n), mode);
+    });
+    $('#rolarAtaqueFicha').addEventListener('click', ()=>{
+      const n = Math.max(1, parseInt($('#ataque').value||'1',10));
+      $('#nHQ').value = n; $('#modoHQ').value='atk';
+      renderHQ(rollHQMany(n), 'atk');
+    });
+    $('#rolarDefesaFicha').addEventListener('click', ()=>{
+      const n = Math.max(1, parseInt($('#defesa').value||'1',10));
+      $('#nHQ').value = n; $('#modoHQ').value='defH';
+      renderHQ(rollHQMany(n), 'defH');
+    });
+
+    // Movimento padrão (2d6)
+    $('#rolarMov').addEventListener('click', ()=>{
+      const v = rollMany(2,6); const s = v[0]+v[1];
+      $('#movRes').textContent = `Resultado: ${s}  ( ${v[0]} + ${v[1]} )`;
+      addHistory(`🚶 Movimento 2×d6 → ${s} ( ${v.join(' + ')} )`);
+    });
+
+    // Histórico
+    function addHistory(text){
+      const hist = $('#hist');
+      const p = document.createElement('p');
+      const ts = new Date().toLocaleTimeString();
+      p.textContent = `[${ts}] ${text}`;
+      hist.prepend(p);
+    }
+    $('#limparHist').addEventListener('click',()=>{ $('#hist').innerHTML=''; });
+
+    // Carregar automático, se existir
+    try{ const raw = localStorage.getItem(KEY); if(raw) setFicha(JSON.parse(raw)); }catch{}
+  </script>
+</body>
+</html>
